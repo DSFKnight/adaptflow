@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import {
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Plus,
@@ -8,30 +9,35 @@ import {
 import { api } from "../api/client";
 import type { Program } from "../types";
 
+const QUICK_DAYS = [7, 30, 60, 90];
+
 export function ProgramsPage() {
   const [programs, setPrograms] = useState<Program[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [expandedCpId, setExpandedCpId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const [toast, setToast] = useState("");
 
-  // Create program form
   const [showProgForm, setShowProgForm] = useState(false);
   const [progTitle, setProgTitle] = useState("");
   const [progDept, setProgDept] = useState("");
   const [progDesc, setProgDesc] = useState("");
 
-  // Create checkpoint form
   const [cpTitle, setCpTitle] = useState("");
   const [cpDay, setCpDay] = useState(30);
   const [cpPass, setCpPass] = useState(75);
   const [cpTime, setCpTime] = useState(10);
 
-  // Create question form (for currently expanded checkpoint)
   const [qTopic, setQTopic] = useState("Стандарты работы");
   const [qText, setQText] = useState("");
   const [qOptions, setQOptions] = useState(["", "", "", ""]);
   const [qCorrect, setQCorrect] = useState(0);
   const [qExplanation, setQExplanation] = useState("");
+
+  const notify = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(""), 2500);
+  };
 
   const loadPrograms = async (preferId?: number) => {
     try {
@@ -71,12 +77,14 @@ export function ProgramsPage() {
     setProgDesc("");
     setShowProgForm(false);
     await loadPrograms(created.id);
+    notify("Программа создана");
   };
 
   const handleDeleteProgram = async (id: number) => {
     if (!window.confirm("Удалить программу и всех привязанных сотрудников?")) return;
     await api.deleteProgram(id);
     await loadPrograms();
+    notify("Программа удалена");
   };
 
   const handleAddCheckpoint = async (e: FormEvent) => {
@@ -91,6 +99,7 @@ export function ProgramsPage() {
     setCpTitle("");
     setExpandedCpId(cp.id);
     await loadPrograms(selectedProgram.id);
+    notify("Этап добавлен");
   };
 
   const handleDeleteCheckpoint = async (cpId: number) => {
@@ -119,6 +128,7 @@ export function ProgramsPage() {
     setQCorrect(0);
     setQExplanation("");
     await loadPrograms(selectedProgram?.id);
+    notify("Вопрос сохранен");
   };
 
   const handleDeleteQuestion = async (qId: number) => {
@@ -136,6 +146,13 @@ export function ProgramsPage() {
 
   return (
     <div className="space-y-6">
+      {toast && (
+        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-lg">
+          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+          {toast}
+        </div>
+      )}
+
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">
@@ -205,19 +222,32 @@ export function ProgramsPage() {
       {/* Program Tabs */}
       {programs.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          {programs.map((prog) => (
-            <button
-              key={prog.id}
-              onClick={() => setSelectedId(prog.id)}
-              className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
-                prog.id === selectedId
-                  ? "bg-slate-900 text-white"
-                  : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-              }`}
-            >
-              {prog.title}
-            </button>
-          ))}
+          {programs.map((prog) => {
+            const totalQ = prog.checkpoints.reduce(
+              (acc, cp) => acc + cp.questions.length,
+              0
+            );
+            return (
+              <button
+                key={prog.id}
+                onClick={() => setSelectedId(prog.id)}
+                className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
+                  prog.id === selectedId
+                    ? "bg-slate-900 text-white"
+                    : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                {prog.title}{" "}
+                <span
+                  className={`ml-1 text-xs ${
+                    prog.id === selectedId ? "text-slate-300" : "text-slate-400"
+                  }`}
+                >
+                  ({prog.checkpoints.length} эт. / {totalQ} вопр.)
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -250,65 +280,85 @@ export function ProgramsPage() {
           {/* Add Checkpoint Form */}
           <form
             onSubmit={handleAddCheckpoint}
-            className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+            className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
           >
-            <div className="min-w-[200px] flex-1">
-              <label className="mb-1 block text-xs font-medium text-slate-600">
-                Название нового этапа
-              </label>
-              <input
-                required
-                value={cpTitle}
-                onChange={(e) => setCpTitle(e.target.value)}
-                placeholder="Напр. День 14: Знание кассы"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500"
-              />
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="min-w-[200px] flex-1">
+                <label className="mb-1 block text-xs font-medium text-slate-600">
+                  Название нового этапа
+                </label>
+                <input
+                  required
+                  value={cpTitle}
+                  onChange={(e) => setCpTitle(e.target.value)}
+                  placeholder="Напр. День 14: Знание кассы"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500"
+                />
+              </div>
+              <div className="w-28">
+                <label className="mb-1 block text-xs font-medium text-slate-600">
+                  День срока
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={365}
+                  value={cpDay}
+                  onChange={(e) => setCpDay(Number(e.target.value))}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500"
+                />
+              </div>
+              <div className="w-28">
+                <label className="mb-1 block text-xs font-medium text-slate-600">
+                  Проходной %
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={cpPass}
+                  onChange={(e) => setCpPass(Number(e.target.value))}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500"
+                />
+              </div>
+              <div className="w-28">
+                <label className="mb-1 block text-xs font-medium text-slate-600">
+                  Лимит (мин)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={120}
+                  value={cpTime}
+                  onChange={(e) => setCpTime(Number(e.target.value))}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500"
+                />
+              </div>
+              <button
+                type="submit"
+                className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+              >
+                + Добавить этап
+              </button>
             </div>
-            <div className="w-28">
-              <label className="mb-1 block text-xs font-medium text-slate-600">
-                День срока
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={365}
-                value={cpDay}
-                onChange={(e) => setCpDay(Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500"
-              />
+
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+              <span>Быстрый выбор дня:</span>
+              {QUICK_DAYS.map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setCpDay(d)}
+                  className={`rounded-md px-2 py-0.5 font-medium transition ${
+                    cpDay === d
+                      ? "bg-indigo-600 text-white"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  }`}
+                >
+                  {d} дн.
+                </button>
+              ))}
             </div>
-            <div className="w-28">
-              <label className="mb-1 block text-xs font-medium text-slate-600">
-                Проходной %
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={100}
-                value={cpPass}
-                onChange={(e) => setCpPass(Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500"
-              />
-            </div>
-            <div className="w-28">
-              <label className="mb-1 block text-xs font-medium text-slate-600">
-                Лимит (мин)
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={120}
-                value={cpTime}
-                onChange={(e) => setCpTime(Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500"
-              />
-            </div>
-            <button
-              type="submit"
-              className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
-            >
-              + Добавить этап
-            </button>
           </form>
 
           {/* Checkpoints List */}
@@ -334,7 +384,8 @@ export function ProgramsPage() {
                         </div>
                         <div className="text-xs text-slate-500">
                           Вопросов: {cp.questions.length} • Проходной порог:{" "}
-                          {cp.passing_score}% • Лимит: {cp.time_limit_minutes} мин
+                          {cp.passing_score}% • Лимит: {cp.time_limit_minutes}{" "}
+                          мин
                         </div>
                       </div>
                     </div>
@@ -359,8 +410,7 @@ export function ProgramsPage() {
                   </div>
 
                   {isOpen && (
-                    <div className="border-t border-slate-100 bg-slate-50/50 p-6 space-y-5">
-                      {/* Existing Questions */}
+                    <div className="space-y-5 border-t border-slate-100 bg-slate-50/50 p-6">
                       {cp.questions.length === 0 ? (
                         <div className="text-sm text-slate-400">
                           В этом этапе пока нет вопросов — добавьте первый ниже.
@@ -415,10 +465,9 @@ export function ProgramsPage() {
                         </div>
                       )}
 
-                      {/* Add Question Form */}
                       <form
                         onSubmit={(e) => handleAddQuestion(e, cp.id)}
-                        className="rounded-xl border border-indigo-100 bg-white p-4 space-y-3"
+                        className="space-y-3 rounded-xl border border-indigo-100 bg-white p-4"
                       >
                         <div className="text-sm font-bold text-slate-900">
                           Добавить вопрос в этап

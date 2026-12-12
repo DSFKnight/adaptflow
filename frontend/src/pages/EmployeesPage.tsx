@@ -4,6 +4,7 @@ import {
   Check,
   Copy,
   ExternalLink,
+  Search,
   Trash2,
   UserPlus,
 } from "lucide-react";
@@ -32,9 +33,9 @@ export function EmployeesPage() {
   const [employees, setEmployees] = useState<EmployeeStatus[]>([]);
   const [programs, setPrograms] = useState<Program[]>([]);
   const [filter, setFilter] = useState<"all" | RiskStatus>("all");
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
 
-  // Add employee form
   const [showForm, setShowForm] = useState(false);
   const [fullName, setFullName] = useState("");
   const [position, setPosition] = useState("");
@@ -101,10 +102,23 @@ export function EmployeesPage() {
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  const filtered =
-    filter === "all"
-      ? employees
-      : employees.filter((e) => e.risk_status === filter);
+  const counts = {
+    all: employees.length,
+    green: employees.filter((e) => e.risk_status === "green").length,
+    yellow: employees.filter((e) => e.risk_status === "yellow").length,
+    red: employees.filter((e) => e.risk_status === "red").length,
+  };
+
+  const q = search.trim().toLowerCase();
+  const filtered = employees.filter((e) => {
+    const matchesStatus = filter === "all" || e.risk_status === filter;
+    const matchesSearch =
+      !q ||
+      e.full_name.toLowerCase().includes(q) ||
+      e.position.toLowerCase().includes(q) ||
+      e.program_title.toLowerCase().includes(q);
+    return matchesStatus && matchesSearch;
+  });
 
   return (
     <div className="space-y-6">
@@ -226,28 +240,47 @@ export function EmployeesPage() {
         </form>
       )}
 
-      {/* Filter Tabs */}
-      <div className="flex flex-wrap gap-2">
-        {(
-          [
-            ["all", "Все"],
-            ["green", "По плану"],
-            ["yellow", "Требует внимания"],
-            ["red", "Риск ухода"],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            onClick={() => setFilter(key)}
-            className={`rounded-xl px-3.5 py-1.5 text-sm font-medium transition ${
-              filter === key
-                ? "bg-slate-900 text-white"
-                : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
+      {/* Фильтры со счетчиками + Поиск */}
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              ["all", "Все"],
+              ["green", "По плану"],
+              ["yellow", "Внимание"],
+              ["red", "Риск ухода"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              onClick={() => setFilter(key)}
+              className={`rounded-xl px-3.5 py-1.5 text-sm font-medium transition ${
+                filter === key
+                  ? "bg-slate-900 text-white"
+                  : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              {label}{" "}
+              <span
+                className={`ml-1 text-xs ${
+                  filter === key ? "text-slate-300" : "text-slate-400"
+                }`}
+              >
+                {counts[key]}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        <div className="relative w-full sm:w-64">
+          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Поиск по ФИО, должности..."
+            className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-indigo-500"
+          />
+        </div>
       </div>
 
       {/* Table */}
@@ -257,7 +290,18 @@ export function EmployeesPage() {
         </div>
       ) : filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-          Сотрудников по выбранному фильтру нет
+          <div>Сотрудников по выбранным параметрам нет</div>
+          {(filter !== "all" || search) && (
+            <button
+              onClick={() => {
+                setFilter("all");
+                setSearch("");
+              }}
+              className="mt-2 text-xs font-semibold text-indigo-600 hover:underline"
+            >
+              Сбросить фильтры
+            </button>
+          )}
         </div>
       ) : (
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -275,6 +319,13 @@ export function EmployeesPage() {
               <tbody className="divide-y divide-slate-100">
                 {filtered.map((emp) => {
                   const meta = RISK_META[emp.risk_status];
+                  const pct =
+                    emp.total_checkpoints > 0
+                      ? Math.round(
+                          (emp.completed_checkpoints / emp.total_checkpoints) *
+                            100
+                        )
+                      : 0;
                   return (
                     <tr key={emp.id} className="hover:bg-slate-50/60">
                       <td className="px-5 py-4">
@@ -292,6 +343,12 @@ export function EmployeesPage() {
                         <div className="text-xs text-slate-500">
                           Этапов: {emp.completed_checkpoints} из{" "}
                           {emp.total_checkpoints}
+                        </div>
+                        <div className="mt-1.5 h-1.5 w-24 overflow-hidden rounded-full bg-slate-100">
+                          <div
+                            className="h-full rounded-full bg-indigo-500"
+                            style={{ width: `${pct}%` }}
+                          />
                         </div>
                       </td>
                       <td className="px-5 py-4 font-semibold text-slate-900">

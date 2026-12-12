@@ -5,6 +5,7 @@ import {
   Calculator,
   CheckCircle2,
   Download,
+  RefreshCw,
   TrendingUp,
   Users,
 } from "lucide-react";
@@ -16,24 +17,38 @@ interface DashboardPageProps {
   onUserUpdate: (user: User) => void;
 }
 
+const ROI_PRESETS = [
+  { label: "Кофейня / ПВЗ", hire: 45000, hour: 800 },
+  { label: "Продажи / Ритейл", hire: 90000, hour: 1500 },
+  { label: "IT / Финтех", hire: 220000, hour: 3000 },
+];
+
 const formatRub = (val: number) =>
   new Intl.NumberFormat("ru-RU").format(val) + " ₽";
 
 export function DashboardPage({ user, onUserUpdate }: DashboardPageProps) {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [hireCost, setHireCost] = useState(String(user.avg_hire_cost));
   const [hourCost, setHourCost] = useState(String(user.mentor_hour_cost));
   const [savingRoi, setSavingRoi] = useState(false);
   const [roiSaved, setRoiSaved] = useState(false);
   const [exporting, setExporting] = useState(false);
 
-  const loadDashboard = async () => {
+  useEffect(() => {
+    setHireCost(String(user.avg_hire_cost));
+    setHourCost(String(user.mentor_hour_cost));
+  }, [user.avg_hire_cost, user.mentor_hour_cost]);
+
+  const loadDashboard = async (silent = false) => {
+    if (silent) setRefreshing(true);
     try {
       const res = await api.getDashboard();
       setData(res);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -41,21 +56,31 @@ export function DashboardPage({ user, onUserUpdate }: DashboardPageProps) {
     loadDashboard();
   }, []);
 
-  const handleSaveRoi = async () => {
+  const applyRoiValues = async (hire: number, hour: number) => {
     setSavingRoi(true);
     setRoiSaved(false);
     try {
       const updated = await api.updateRoiSettings(
-        Math.max(0, Number(hireCost) || 0),
-        Math.max(0, Number(hourCost) || 0)
+        Math.max(0, hire),
+        Math.max(0, hour)
       );
       onUserUpdate(updated);
-      await loadDashboard();
+      await loadDashboard(true);
       setRoiSaved(true);
       setTimeout(() => setRoiSaved(false), 2500);
     } finally {
       setSavingRoi(false);
     }
+  };
+
+  const handleSaveRoi = () => {
+    applyRoiValues(Number(hireCost) || 0, Number(hourCost) || 0);
+  };
+
+  const handlePreset = (hire: number, hour: number) => {
+    setHireCost(String(hire));
+    setHourCost(String(hour));
+    applyRoiValues(hire, hour);
   };
 
   const handleExport = async () => {
@@ -96,14 +121,30 @@ export function DashboardPage({ user, onUserUpdate }: DashboardPageProps) {
             эффект
           </p>
         </div>
-        <button
-          onClick={handleExport}
-          disabled={exporting}
-          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
-        >
-          <Download className="h-4 w-4 text-indigo-600" />
-          {exporting ? "Выгрузка..." : "Скачать отчет (CSV / Excel)"}
-        </button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => loadDashboard(true)}
+            disabled={refreshing}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
+          >
+            <RefreshCw
+              className={`h-4 w-4 text-slate-500 ${
+                refreshing ? "animate-spin" : ""
+              }`}
+            />
+            Обновить
+          </button>
+
+          <button
+            onClick={handleExport}
+            disabled={exporting}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
+          >
+            <Download className="h-4 w-4 text-indigo-600" />
+            {exporting ? "Выгрузка..." : "Скачать отчет (CSV / Excel)"}
+          </button>
+        </div>
       </div>
 
       {/* Top 4 KPI Cards */}
@@ -169,16 +210,37 @@ export function DashboardPage({ user, onUserUpdate }: DashboardPageProps) {
 
       {/* ROI Interactive Panel */}
       <div className="rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-50/80 via-white to-emerald-50/50 p-6 shadow-sm">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Calculator className="h-5 w-5 text-indigo-600" />
             <h2 className="text-base font-bold text-slate-900">
               Калькулятор экономического эффекта (ROI)
             </h2>
           </div>
-          <span className="text-xs text-slate-500">
-            Меняйте ставки вашей компании для мгновенного пересчета модели
-          </span>
+
+          {/* Пресеты отраслей */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-xs text-slate-500">Пресет:</span>
+            {ROI_PRESETS.map((p) => {
+              const active =
+                Number(hireCost) === p.hire && Number(hourCost) === p.hour;
+              return (
+                <button
+                  key={p.label}
+                  type="button"
+                  disabled={savingRoi}
+                  onClick={() => handlePreset(p.hire, p.hour)}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                    active
+                      ? "bg-indigo-600 text-white"
+                      : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  {p.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -250,7 +312,7 @@ export function DashboardPage({ user, onUserUpdate }: DashboardPageProps) {
 
             <div className="flex items-center justify-between gap-3">
               <span className="text-xs font-medium text-emerald-600">
-                {roiSaved ? "Параметры сохранены и пересчитаны" : ""}
+                {roiSaved ? "Сохранено и пересчитано" : ""}
               </span>
               <button
                 onClick={handleSaveRoi}
@@ -262,6 +324,12 @@ export function DashboardPage({ user, onUserUpdate }: DashboardPageProps) {
             </div>
           </div>
         </div>
+
+        <p className="mt-3 text-[11px] text-slate-500">
+          Методика расчёта: 2,5 ч экономии наставника за каждый сданный этап ×
+          ставка часа + ~30% снижения раннего оттока среди сотрудников, успешно
+          прошедших 2+ этапов × стоимость найма.
+        </p>
       </div>
 
       {/* Charts Row */}

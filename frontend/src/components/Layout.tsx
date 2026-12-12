@@ -1,4 +1,5 @@
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useEffect } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   BarChart3,
   BookOpenCheck,
@@ -15,8 +16,19 @@ interface LayoutProps {
   onLogout: () => void;
 }
 
+const PAGE_TITLES: Record<string, string> = {
+  "/": "Аналитика адаптации и ROI",
+  "/employees": "Новые сотрудники",
+  "/programs": "Конструктор программ (30/60/90)",
+};
+
 export function Layout({ user, onLogout }: LayoutProps) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
 
   const handleLogout = () => {
     clearToken();
@@ -31,10 +43,12 @@ export function Layout({ user, onLogout }: LayoutProps) {
         : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
     }`;
 
+  const currentTitle = PAGE_TITLES[pathname] || "AdaptFlow";
+
   return (
     <div className="flex min-h-screen bg-slate-50">
-      {/* Sidebar */}
-      <aside className="hidden w-64 flex-col border-r border-slate-200 bg-white p-5 md:flex">
+      {/* Закрепленный сайдбар по высоте окна (h-screen + sticky) */}
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto border-r border-slate-200 bg-white p-5 md:flex">
         <div className="mb-8 flex items-center gap-2.5 px-1">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white">
             <TrendingUp className="h-5 w-5" />
@@ -66,7 +80,7 @@ export function Layout({ user, onLogout }: LayoutProps) {
           <Link
             to="/pass/demo-emp-5"
             target="_blank"
-            className="flex items-center justify-between rounded-xl border border-indigo-100 bg-indigo-50/70 px-3 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-100"
+            className="flex items-center justify-between rounded-xl border border-indigo-100 bg-indigo-50/70 px-3 py-2 text-xs font-medium text-indigo-700 transition hover:bg-indigo-100"
           >
             <span>Портал стажёра (демо)</span>
             <ExternalLink className="h-3.5 w-3.5" />
@@ -92,11 +106,20 @@ export function Layout({ user, onLogout }: LayoutProps) {
       </aside>
 
       {/* Main Content */}
-      <div className="flex flex-1 flex-col">
-        {/* Mobile header */}
-        <header className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 md:hidden">
-          <div className="font-bold text-slate-900">AdaptFlow</div>
-          <div className="flex gap-3 text-xs font-medium">
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Закрепленная верхняя панель */}
+        <header className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur sm:px-8">
+          <div className="flex items-center gap-4">
+            <span className="font-bold text-slate-900 md:hidden">
+              AdaptFlow
+            </span>
+            <span className="hidden text-sm font-semibold text-slate-700 md:inline">
+              {currentTitle}
+            </span>
+          </div>
+
+          {/* Мобильная навигация */}
+          <div className="flex items-center gap-3 text-xs font-medium md:hidden">
             <Link to="/" className="text-indigo-600">
               Дашборд
             </Link>
@@ -106,8 +129,25 @@ export function Layout({ user, onLogout }: LayoutProps) {
             <Link to="/programs" className="text-slate-600">
               Программы
             </Link>
-            <button onClick={handleLogout} className="text-rose-600">
-              Выход
+          </div>
+
+          {/* Быстрые действия справа — всегда под рукой */}
+          <div className="flex items-center gap-2">
+            <Link
+              to="/pass/demo-emp-5"
+              target="_blank"
+              className="hidden items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 transition hover:bg-indigo-100 sm:inline-flex"
+            >
+              Портал стажёра
+              <ExternalLink className="h-3.5 w-3.5" />
+            </Link>
+            <button
+              onClick={handleLogout}
+              title="Выйти из аккаунта"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Выйти</span>
             </button>
           </div>
         </header>
