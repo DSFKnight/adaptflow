@@ -1,16 +1,22 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   AlertTriangle,
+  ArrowRight,
   Award,
   Calculator,
+  Check,
   CheckCircle2,
+  Copy,
   Download,
+  ExternalLink,
   RefreshCw,
+  ShieldAlert,
   TrendingUp,
   Users,
 } from "lucide-react";
 import { api } from "../api/client";
-import type { DashboardData, User } from "../types";
+import type { DashboardData, EmployeeStatus, User } from "../types";
 
 interface DashboardPageProps {
   user: User;
@@ -28,6 +34,7 @@ const formatRub = (val: number) =>
 
 export function DashboardPage({ user, onUserUpdate }: DashboardPageProps) {
   const [data, setData] = useState<DashboardData | null>(null);
+  const [attentionList, setAttentionList] = useState<EmployeeStatus[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [hireCost, setHireCost] = useState(String(user.avg_hire_cost));
@@ -35,6 +42,7 @@ export function DashboardPage({ user, onUserUpdate }: DashboardPageProps) {
   const [savingRoi, setSavingRoi] = useState(false);
   const [roiSaved, setRoiSaved] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [copiedEmpId, setCopiedEmpId] = useState<number | null>(null);
 
   useEffect(() => {
     setHireCost(String(user.avg_hire_cost));
@@ -44,8 +52,17 @@ export function DashboardPage({ user, onUserUpdate }: DashboardPageProps) {
   const loadDashboard = async (silent = false) => {
     if (silent) setRefreshing(true);
     try {
-      const res = await api.getDashboard();
-      setData(res);
+      const [dashRes, empsRes] = await Promise.all([
+        api.getDashboard(),
+        api.getEmployees(),
+      ]);
+      setData(dashRes);
+      const risky = empsRes
+        .filter((e) => e.risk_status === "red" || e.risk_status === "yellow")
+        .sort((a, b) =>
+          a.risk_status === b.risk_status ? 0 : a.risk_status === "red" ? -1 : 1
+        );
+      setAttentionList(risky);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -90,6 +107,14 @@ export function DashboardPage({ user, onUserUpdate }: DashboardPageProps) {
     } finally {
       setExporting(false);
     }
+  };
+
+  const handleCopyReminder = async (emp: EmployeeStatus) => {
+    const url = `${window.location.origin}/pass/${emp.access_token}`;
+    const text = `Здравствуйте, ${emp.full_name}! Просим пройти контрольный этап адаптации в системе AdaptFlow. Ваша персональная ссылка: ${url}`;
+    await navigator.clipboard.writeText(text);
+    setCopiedEmpId(emp.id);
+    setTimeout(() => setCopiedEmpId(null), 2000);
   };
 
   if (loading || !data) {
@@ -218,7 +243,6 @@ export function DashboardPage({ user, onUserUpdate }: DashboardPageProps) {
             </h2>
           </div>
 
-          {/* Пресеты отраслей */}
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="mr-1 text-xs text-slate-500">Пресет:</span>
             {ROI_PRESETS.map((p) => {
@@ -482,6 +506,115 @@ export function DashboardPage({ user, onUserUpdate }: DashboardPageProps) {
             </div>
           )}
         </div>
+      </div>
+
+      {/* Требуют внимания прямо сейчас */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="h-5 w-5 text-rose-500" />
+            <div>
+              <h2 className="text-base font-bold text-slate-900">
+                Требуют внимания прямо сейчас
+              </h2>
+              <p className="text-xs text-slate-500">
+                Сотрудники из красной и жёлтой зон, которым нужна поддержка
+                наставника
+              </p>
+            </div>
+          </div>
+
+          <Link
+            to="/employees"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700"
+          >
+            Все сотрудники
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+
+        {attentionList.length === 0 ? (
+          <div className="flex items-center gap-2 rounded-xl border border-emerald-100 bg-emerald-50/70 px-4 py-3 text-sm text-emerald-800">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            Все сотрудники проходят адаптацию по плану — критических рисков
+            сейчас нет.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {attentionList.map((emp) => {
+              const isRed = emp.risk_status === "red";
+              return (
+                <div
+                  key={emp.id}
+                  className={`flex flex-col justify-between gap-4 rounded-xl border p-4 sm:flex-row sm:items-center ${
+                    isRed
+                      ? "border-rose-200 bg-rose-50/40"
+                      : "border-amber-200 bg-amber-50/40"
+                  }`}
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                          isRed
+                            ? "bg-rose-100 text-rose-700"
+                            : "bg-amber-100 text-amber-800"
+                        }`}
+                      >
+                        {isRed ? "Риск ухода" : "Внимание"}
+                      </span>
+                      <span className="font-bold text-slate-900">
+                        {emp.full_name}
+                      </span>
+                      <span className="text-xs text-slate-500">
+                        {emp.position} • {emp.days_worked}-й день
+                      </span>
+                    </div>
+
+                    <div className="text-sm text-slate-700">
+                      {emp.risk_reason}
+                    </div>
+
+                    {emp.weak_topics.length > 0 && (
+                      <div className="text-xs font-medium text-rose-600">
+                        Слабые темы: {emp.weak_topics.join(", ")}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      onClick={() => handleCopyReminder(emp)}
+                      title="Скопировать текст напоминания со ссылкой для отправки сотруднику"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+                    >
+                      {copiedEmpId === emp.id ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-emerald-600" />
+                          Скопировано
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" />
+                          Напомнить
+                        </>
+                      )}
+                    </button>
+
+                    <Link
+                      to={`/pass/${emp.access_token}`}
+                      target="_blank"
+                      className="inline-flex items-center gap-1 rounded-lg bg-white px-3 py-1.5 text-xs font-medium text-indigo-700 ring-1 ring-indigo-200 transition hover:bg-indigo-50"
+                    >
+                      Портал
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Recent Activity */}
