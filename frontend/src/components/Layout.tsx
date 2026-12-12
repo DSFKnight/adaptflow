@@ -64,7 +64,7 @@ export function Layout({ user, onLogout }: LayoutProps) {
 
         <div className="mt-6 space-y-3 border-t border-slate-100 pt-4">
           <Link
-            to="/pass/demo-novikov"
+            to="/pass/demo-emp-5"
             target="_blank"
             className="flex items-center justify-between rounded-xl border border-indigo-100 bg-indigo-50/70 px-3 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-100"
           >

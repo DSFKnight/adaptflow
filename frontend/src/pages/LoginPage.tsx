@@ -113,7 +113,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Иван Иванов"
+                    placeholder="ФИО руководителя"
                     className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
                   />
                 </div>
@@ -125,7 +125,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                     required
                     value={companyName}
                     onChange={(e) => setCompanyName(e.target.value)}
-                    placeholder="ООО «Альфа»"
+                    placeholder="Название компании"
                     className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
                   />
                 </div>
@@ -187,16 +187,16 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
             className="flex w-full items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 py-2.5 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100"
           >
             <Sparkles className="h-4 w-4" />
-            Демо-вход в 1 клик (ООО «Вектор Ритейл»)
+            Демо-вход в 1 клик (Демо-кабинет)
           </button>
         </div>
 
         <Link
-          to="/pass/demo-novikov"
+          to="/pass/demo-emp-5"
           className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 shadow-sm transition hover:border-indigo-300"
         >
           <span>
-            Посмотреть глазами сотрудника: <b>Артём Новиков</b>
+            Посмотреть глазами сотрудника: <b>Сотрудник №5 (Стажёр)</b>
           </span>
           <ArrowRight className="h-4 w-4 text-indigo-600" />
         </Link>

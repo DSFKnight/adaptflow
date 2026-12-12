@@ -12,8 +12,8 @@ def seed_demo_data(db: Session) -> None:
     user = User(
         email="hr@adaptflow.ru",
         password_hash=hash_password("demo123"),
-        full_name="Елена Соколова",
-        company_name="ООО «Вектор Ритейл»",
+        full_name="HR-менеджер (Демо)",
+        company_name="Демо-компания",
         avg_hire_cost=90000,
         mentor_hour_cost=1500,
     )
@@ -216,43 +216,43 @@ def seed_demo_data(db: Session) -> None:
     # 5 сотрудников с разными сценариями (🟢, 🟢, 🟡, 🔴, и 🟢-новичок для живого демо)
     e1 = Employee(
         program_id=program.id,
-        full_name="Алексей Морозов",
+        full_name="Сотрудник №1",
         position="Менеджер по продажам",
-        email="morozov@company.ru",
+        email="employee1@example.com",
         hire_date=today - timedelta(days=65),
-        access_token="demo-morozov",
+        access_token="demo-emp-1",
     )
     e2 = Employee(
         program_id=program.id,
-        full_name="Мария Кузнецова",
+        full_name="Сотрудник №2",
         position="Менеджер по продажам",
-        email="kuznetsova@company.ru",
+        email="employee2@example.com",
         hire_date=today - timedelta(days=34),
-        access_token="demo-kuznetsova",
+        access_token="demo-emp-2",
     )
     e3 = Employee(
         program_id=program.id,
-        full_name="Дмитрий Волков",
+        full_name="Сотрудник №3",
         position="Младший менеджер",
-        email="volkov@company.ru",
+        email="employee3@example.com",
         hire_date=today - timedelta(days=36),
-        access_token="demo-volkov",
+        access_token="demo-emp-3",
     )
     e4 = Employee(
         program_id=program.id,
-        full_name="Ирина Белова",
+        full_name="Сотрудник №4",
         position="Менеджер по продажам",
-        email="belova@company.ru",
+        email="employee4@example.com",
         hire_date=today - timedelta(days=40),
-        access_token="demo-belova",
+        access_token="demo-emp-4",
     )
     e5 = Employee(
         program_id=program.id,
-        full_name="Артём Новиков",
+        full_name="Сотрудник №5 (Стажёр)",
         position="Менеджер-стажёр",
-        email="novikov@company.ru",
+        email="employee5@example.com",
         hire_date=today - timedelta(days=3),
-        access_token="demo-novikov",
+        access_token="demo-emp-5",
     )
     db.add_all([e1, e2, e3, e4, e5])
     db.flush()

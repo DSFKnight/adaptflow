@@ -145,7 +145,7 @@ export function EmployeesPage() {
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="Иван Петров"
+                placeholder="ФИО сотрудника"
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500"
               />
             </div>
@@ -201,7 +201,7 @@ export function EmployeesPage() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="ivan@company.ru"
+                placeholder="email@example.com"
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-indigo-500"
               />
             </div>
